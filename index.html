@@ -131,7 +131,9 @@ let data;
 try {
   const stored = localStorage.getItem('fitness_diary');
   data = stored ? JSON.parse(stored) : { exercises:  };
-  if (!Array.isArray(data.exercises)) data.exercises = ;
+  if (!Array.isArray(data.exercises)) {
+    data.exercises = ;
+  }
 } catch (e) {
   console.error('Ошибка чтения localStorage, сбрасываем данные', e);
   data = { exercises:  };
@@ -144,7 +146,6 @@ function save() {
   localStorage.setItem('fitness_diary', JSON.stringify(data));
 }
 
-// ИСПРАВЛЕНО: корректное форматирование даты без регулярных выражений
 function fmtDate(s) {
   if (!s) return '—';
   const [year, month, day] = s.split('-');
