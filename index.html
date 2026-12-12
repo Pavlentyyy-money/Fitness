@@ -130,9 +130,17 @@
 let data;
 try {
   const stored = localStorage.getItem('fitness_diary');
-  data = stored ? JSON.parse(stored) : { exercises:  };
-  if (!Array.isArray(data.exercises)) {
-    data.exercises = ;
+  // Если данных нет или они битые — создаем пустой объект
+  if (!stored) {
+    data = { exercises:  };
+  } else {
+    const parsed = JSON.parse(stored);
+    // Проверяем, что структура верная
+    if (Array.isArray(parsed.exercises)) {
+      data = parsed;
+    } else {
+      data = { exercises:  };
+    }
   }
 } catch (e) {
   console.error('Ошибка чтения localStorage, сбрасываем данные', e);
