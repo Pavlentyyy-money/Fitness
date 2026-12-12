@@ -126,28 +126,30 @@
 </div>
 
 <script>
-let data = JSON.parse(localStorage.getItem('fitness_diary') || '{"exercises":[]}');
+let data = JSON.parse(localStorage.getItem('fitness_diary') || '{"exercises":}');
 let currentEx = null;
 let editIndex = null;
 
 function save(){ localStorage.setItem('fitness_diary', JSON.stringify(data)); }
-function fmtDate(s){ const p = s.split('-'); return p[2] + '.' + p[1] + '.' + p[0]; }
+function fmtDate(s){ const p = s.split('-'); return p + '.' + p + '.' + p; }
 function today(){ return new Date().toISOString().slice(0,10); }
 
-function showList(){
-  document.getElementById('screen-list').classList.remove('hidden');
-  document.getElementById('screen-ex').classList.add('hidden');
+// ИСПРАВЛЕНИЕ: Объединили логику рендера списка в одну функцию
+function renderList(){
   const list = document.getElementById('ex-list');
   document.getElementById('list-sub').textContent = 'Упражнений: ' + data.exercises.length;
+  
   if(!data.exercises.length){
     list.innerHTML = '<div class="empty">Пока пусто. Добавьте первое упражнение выше — например, «жим лёжа» или «приседания».</div>';
     return;
   }
+  
   const colors = ['#7c5cff','#3ddc84','#ffb347','#5c8bff','#ff5c6c','#39d3c3'];
   list.innerHTML = data.exercises.map((ex,i) => {
     const last = ex.entries[ex.entries.length-1];
     const info = last ? ('посл.: ' + last.weight + ' кг × ' + last.reps) : 'нет записей';
-    return '<div class="exercise" onclick="openExercise(' + i + ')">' +
+    return '<div class="exercise" onclick="openExercise(' + i + ')" oncontextmenu="openExerciseMenu(' + i + '); return false;" ' +
+      'ondblclick="openExerciseMenu(' + i + ')">' +
       '<div class="dot" style="background:' + colors[i % colors.length] + '"></div>' +
       '<div class="ex-name">' + esc(ex.name) + '</div>' +
       '<div class="ex-meta">' + info + '<br>записей: ' + ex.entries.length + '</div></div>';
@@ -160,8 +162,18 @@ function addExercise(){
   const inp = document.getElementById('new-ex-name');
   const name = inp.value.trim();
   if(!name) return;
-  data.exercises.push({name: name, entries: []});
-  save(); inp.value = ''; showList();
+  
+  data.exercises.push({name: name, entries: });
+  save(); 
+  inp.value = ''; 
+  renderList(); // Теперь вызываем правильную функцию
+}
+
+function showList(){
+  document.getElementById('screen-list').classList.remove('hidden');
+  document.getElementById('screen-ex').classList.add('hidden');
+  document.getElementById('modal').classList.remove('open');
+  renderList(); // Обновляем список при возврате
 }
 
 function openExercise(i){
@@ -255,7 +267,7 @@ function drawChart(entries){
   }
   // first/last date labels
   ctx.textAlign = 'left';
-  ctx.fillText(fmtDate(entries[0].date), pad.l, h - 8);
+  ctx.fillText(fmtDate(entries.date), pad.l, h - 8);
   ctx.textAlign = 'right';
   ctx.fillText(fmtDate(entries[entries.length-1].date), w - pad.r, h - 8);
 
@@ -269,7 +281,7 @@ function drawChart(entries){
     grad.addColorStop(1, 'rgba(124,92,255,0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(x(0), y(entries[0].weight));
+    ctx.moveTo(x(0), y(entries.weight));
     entries.forEach((e,i) => ctx.lineTo(x(i), y(e.weight)));
     ctx.lineTo(x(entries.length-1), pad.t + ch);
     ctx.lineTo(x(0), pad.t + ch);
@@ -337,23 +349,6 @@ function deleteEntry(i){
 
 function closeModal(){ document.getElementById('modal').classList.remove('open'); }
 
-function showList(){
-  document.getElementById('modal').classList.remove('open');
-  document.getElementById('screen-ex').classList.add('hidden');
-  document.getElementById('screen-list').classList.remove('hidden');
-  renderList();
-}
-
-window.showList = showList;
-window.addExercise = addExercise;
-window.openExercise = openExercise;
-window.openAddEntry = openAddEntry;
-window.editEntry = editEntry;
-window.saveEntry = saveEntry;
-window.deleteEntry = deleteEntry;
-window.closeModal = closeModal;
-
-// long press on exercise name -> rename/delete
 function openExerciseMenu(i){
   const ex = data.exercises[i];
   const newName = prompt('Новое название упражнения:', ex.name);
@@ -366,28 +361,9 @@ function openExerciseMenu(i){
   }
   ex.name = newName.trim(); save(); renderList();
 }
-window.openExerciseMenu = openExerciseMenu;
 
-function renderList(){
-  const list = document.getElementById('ex-list');
-  document.getElementById('list-sub').textContent = 'Упражнений: ' + data.exercises.length;
-  if(!data.exercises.length){
-    list.innerHTML = '<div class="empty">Пока пусто. Добавьте первое упражнение выше — например, «жим лёжа» или «приседания».</div>';
-    return;
-  }
-  const colors = ['#7c5cff','#3ddc84','#ffb347','#5c8bff','#ff5c6c','#39d3c3'];
-  list.innerHTML = data.exercises.map((ex,i) => {
-    const last = ex.entries[ex.entries.length-1];
-    const info = last ? ('посл.: ' + last.weight + ' кг × ' + last.reps) : 'нет записей';
-    return '<div class="exercise" onclick="openExercise(' + i + ')" oncontextmenu="openExerciseMenu(' + i + '); return false;" ' +
-      'ondblclick="openExerciseMenu(' + i + ')">' +
-      '<div class="dot" style="background:' + colors[i % colors.length] + '"></div>' +
-      '<div class="ex-name">' + esc(ex.name) + '</div>' +
-      '<div class="ex-meta">' + info + '<br>записей: ' + ex.entries.length + '</div></div>';
-  }).join('');
-}
-
-showList();
+// Инициализация
+renderList();
 </script>
 </body>
 </html>
