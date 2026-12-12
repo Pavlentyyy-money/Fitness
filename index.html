@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Фитнес-дневник</title>
 <style>
   :root{
@@ -126,57 +126,78 @@
 </div>
 
 <script>
-let data = JSON.parse(localStorage.getItem('fitness_diary') || '{"exercises":}');
+// Инициализация данных с защитой от битого JSON
+let data;
+try {
+  const stored = localStorage.getItem('fitness_diary');
+  data = stored ? JSON.parse(stored) : { exercises:  };
+  if (!Array.isArray(data.exercises)) data.exercises = ;
+} catch (e) {
+  console.error('Ошибка чтения localStorage, сбрасываем данные', e);
+  data = { exercises:  };
+}
+
 let currentEx = null;
 let editIndex = null;
 
-function save(){ localStorage.setItem('fitness_diary', JSON.stringify(data)); }
-function fmtDate(s){ const p = s.split('-'); return p + '.' + p + '.' + p; }
-function today(){ return new Date().toISOString().slice(0,10); }
+function save() {
+  localStorage.setItem('fitness_diary', JSON.stringify(data));
+}
 
-// ИСПРАВЛЕНИЕ: Объединили логику рендера списка в одну функцию
-function renderList(){
+// ИСПРАВЛЕНО: корректное форматирование даты без регулярных выражений
+function fmtDate(s) {
+  if (!s) return '—';
+  const [year, month, day] = s.split('-');
+  return `${day}.${month}.\${year}`;
+}
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function esc(s) {
+  return String(s).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function renderList() {
   const list = document.getElementById('ex-list');
   document.getElementById('list-sub').textContent = 'Упражнений: ' + data.exercises.length;
-  
-  if(!data.exercises.length){
+
+  if (!data.exercises.length) {
     list.innerHTML = '<div class="empty">Пока пусто. Добавьте первое упражнение выше — например, «жим лёжа» или «приседания».</div>';
     return;
   }
-  
-  const colors = ['#7c5cff','#3ddc84','#ffb347','#5c8bff','#ff5c6c','#39d3c3'];
-  list.innerHTML = data.exercises.map((ex,i) => {
-    const last = ex.entries[ex.entries.length-1];
+
+  const colors = ['#7c5cff', '#3ddc84', '#ffb347', '#5c8bff', '#ff5c6c', '#39d3c3'];
+  list.innerHTML = data.exercises.map((ex, i) => {
+    const last = ex.entries[ex.entries.length - 1];
     const info = last ? ('посл.: ' + last.weight + ' кг × ' + last.reps) : 'нет записей';
-    return '<div class="exercise" onclick="openExercise(' + i + ')" oncontextmenu="openExerciseMenu(' + i + '); return false;" ' +
-      'ondblclick="openExerciseMenu(' + i + ')">' +
+    return '<div class="exercise" onclick="openExercise(' + i + ')">' +
       '<div class="dot" style="background:' + colors[i % colors.length] + '"></div>' +
       '<div class="ex-name">' + esc(ex.name) + '</div>' +
       '<div class="ex-meta">' + info + '<br>записей: ' + ex.entries.length + '</div></div>';
   }).join('');
 }
 
-function esc(s){ return String(s).replace(/</g,'&lt;').replace(/>','&gt;'); }
-
-function addExercise(){
+function addExercise() {
   const inp = document.getElementById('new-ex-name');
   const name = inp.value.trim();
-  if(!name) return;
-  
-  data.exercises.push({name: name, entries: });
-  save(); 
-  inp.value = ''; 
-  renderList(); // Теперь вызываем правильную функцию
+  if (!name) return;
+
+  data.exercises.push({ name: name, entries:  });
+  save();
+  inp.value = '';
+  renderList();
 }
 
-function showList(){
+function showList() {
   document.getElementById('screen-list').classList.remove('hidden');
   document.getElementById('screen-ex').classList.add('hidden');
   document.getElementById('modal').classList.remove('open');
-  renderList(); // Обновляем список при возврате
+  renderList();
 }
 
-function openExercise(i){
+function openExercise(i) {
   currentEx = i;
   const ex = data.exercises[i];
   document.getElementById('screen-list').classList.add('hidden');
@@ -185,22 +206,20 @@ function openExercise(i){
   renderExercise();
 }
 
-function renderExercise(){
+function renderExercise() {
   const ex = data.exercises[currentEx];
-  const entries = ex.entries.slice().sort((a,b) => a.date.localeCompare(b.date));
+  const entries = ex.entries.slice().sort((a, b) => a.date.localeCompare(b.date));
   document.getElementById('ex-sub').textContent = 'Записей: ' + entries.length;
 
-  // stats
-  let maxW = 0, bestE1RM = 0, first = null, last = null;
+  let maxW = 0, first = null, last = null;
   entries.forEach(e => {
-    if(e.weight > maxW) maxW = e.weight;
-    const e1rm = e.weight * (1 + e.reps / 30);
-    if(e1rm > bestE1RM) bestE1RM = e1rm;
-    if(!first) first = e;
+    if (e.weight > maxW) maxW = e.weight;
+    if (!first) first = e;
     last = e;
   });
+
   let statsHtml;
-  if(entries.length < 2){
+  if (entries.length < 2) {
     statsHtml = '<div class="stat"><div class="lbl">Записей</div><div class="val">' + entries.length + '</div></div>' +
       '<div class="stat"><div class="lbl">Максимум веса</div><div class="val">' + maxW + ' кг</div></div>';
   } else {
@@ -211,14 +230,13 @@ function renderExercise(){
     statsHtml =
       '<div class="stat"><div class="lbl">Первый вес</div><div class="val">' + first.weight + ' кг</div></div>' +
       '<div class="stat"><div class="lbl">Последний</div><div class="val">' + last.weight + ' кг</div></div>' +
-      '<div class="stat"><div class="lbl">Прирост</div><div class="val">' + sign + pct + '%</div></div>' +
+      '<div class="stat"><div class="lbl">Прирост</div><div class="val"><span class="chip ' + cls + '">' + sign + pct + '%</span></div></div>' +
       '<div class="stat"><div class="lbl">Макс. вес</div><div class="val">' + maxW + ' кг</div></div>';
   }
   document.getElementById('ex-stats').innerHTML = statsHtml;
 
-  // history (newest first)
   const listEl = document.getElementById('entry-list');
-  if(!entries.length){
+  if (!entries.length) {
     listEl.innerHTML = '<div class="empty">Записей ещё нет. Нажмите «＋», чтобы добавить первую тренировку.</div>';
   } else {
     const sorted = entries.slice().reverse();
@@ -235,78 +253,95 @@ function renderExercise(){
   drawChart(entries);
 }
 
-function drawChart(entries){
+function drawChart(entries) {
   const canvas = document.getElementById('chart');
   const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth, h = 220;
-  canvas.width = w * dpr; canvas.height = h * dpr;
+  const w = canvas.clientWidth;
+  const h = 220;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
-  ctx.clearRect(0,0,w,h);
+  ctx.clearRect(0, 0, w, h);
 
-  if(entries.length < 1){
-    ctx.fillStyle = '#8b93a8'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('Добавьте записи — здесь появится график', w/2, h/2);
+  if (entries.length < 1) {
+    ctx.fillStyle = '#8b93a8';
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Добавьте записи — здесь появится график', w / 2, h / 2);
     return;
   }
 
-  const pad = {l:44, r:12, t:14, b:28};
-  const cw = w - pad.l - pad.r, ch = h - pad.t - pad.b;
+  const pad = { l: 44, r: 12, t: 14, b: 28 };
+  const cw = w - pad.l - pad.r;
+  const ch = h - pad.t - pad.b;
   const maxW = Math.max(...entries.map(e => e.weight)) * 1.1;
   const minW = Math.min(...entries.map(e => e.weight)) * 0.9;
-  const lo = Math.max(0, minW), hi = Math.max(maxW, lo + 1);
+  const lo = Math.max(0, minW);
+  const hi = Math.max(maxW, lo + 1);
 
-  // grid
-  ctx.strokeStyle = '#2e3447'; ctx.fillStyle = '#8b93a8'; ctx.font = '11px sans-serif';
+  ctx.strokeStyle = '#2e3447';
+  ctx.fillStyle = '#8b93a8';
+  ctx.font = '11px sans-serif';
   ctx.textAlign = 'right';
-  for(let i = 0; i <= 4; i++){
+  for (let i = 0; i <= 4; i++) {
     const val = lo + (hi - lo) * i / 4;
     const y = pad.t + ch - ch * i / 4;
-    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(pad.l, y);
+    ctx.lineTo(w - pad.r, y);
+    ctx.stroke();
     ctx.fillText(Math.round(val * 10) / 10, pad.l - 6, y + 4);
   }
-  // first/last date labels
+
   ctx.textAlign = 'left';
   ctx.fillText(fmtDate(entries.date), pad.l, h - 8);
   ctx.textAlign = 'right';
-  ctx.fillText(fmtDate(entries[entries.length-1].date), w - pad.r, h - 8);
+  ctx.fillText(fmtDate(entries[entries.length - 1].date), w - pad.r, h - 8);
 
-  const x = i => entries.length === 1 ? pad.l + cw/2 : pad.l + cw * i / (entries.length - 1);
+  const x = i => entries.length === 1 ? pad.l + cw / 2 : pad.l + cw * i / (entries.length - 1);
   const y = v => pad.t + ch - ch * (v - lo) / (hi - lo);
 
-  // area fill
-  if(entries.length > 1){
+  if (entries.length > 1) {
     const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ch);
     grad.addColorStop(0, 'rgba(124,92,255,.35)');
     grad.addColorStop(1, 'rgba(124,92,255,0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(x(0), y(entries.weight));
-    entries.forEach((e,i) => ctx.lineTo(x(i), y(e.weight)));
-    ctx.lineTo(x(entries.length-1), pad.t + ch);
+    entries.forEach((e, i) => ctx.lineTo(x(i), y(e.weight)));
+    ctx.lineTo(x(entries.length - 1), pad.t + ch);
     ctx.lineTo(x(0), pad.t + ch);
-    ctx.closePath(); ctx.fill();
+    ctx.closePath();
+    ctx.fill();
   }
 
-  // line
-  ctx.strokeStyle = '#7c5cff'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#7c5cff';
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
   ctx.beginPath();
-  entries.forEach((e,i) => { i === 0 ? ctx.moveTo(x(i), y(e.weight)) : ctx.lineTo(x(i), y(e.weight)); });
+  entries.forEach((e, i) => {
+    i === 0 ? ctx.moveTo(x(i), y(e.weight)) : ctx.lineTo(x(i), y(e.weight));
+  });
   ctx.stroke();
 
-  // points + last label
   ctx.textAlign = 'center';
-  entries.forEach((e,i) => {
+  entries.forEach((e, i) => {
     ctx.fillStyle = '#7c5cff';
-    ctx.beginPath(); ctx.arc(x(i), y(e.weight), 4, 0, 2*Math.PI); ctx.fill();
-    ctx.strokeStyle = '#14161d'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x(i), y(e.weight), 4, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.strokeStyle = '#14161d';
+    ctx.lineWidth = 2;
+    ctx.stroke();
   });
-  const lastE = entries[entries.length-1];
-  ctx.fillStyle = '#eef1f8'; ctx.font = 'bold 13px sans-serif';
-  ctx.fillText(lastE.weight + ' кг', x(entries.length-1), y(lastE.weight) - 10);
+  const lastE = entries[entries.length - 1];
+  ctx.fillStyle = '#eef1f8';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText(lastE.weight + ' кг', x(entries.length - 1), y(lastE.weight) - 10);
 }
 
-function openAddEntry(){
+function openAddEntry() {
   editIndex = null;
   document.getElementById('modal-title').textContent = 'Новая запись';
   document.getElementById('m-date').value = today();
@@ -316,7 +351,7 @@ function openAddEntry(){
   document.getElementById('modal').classList.add('open');
 }
 
-function editEntry(i){
+function editEntry(i) {
   editIndex = i;
   const e = data.exercises[currentEx].entries[i];
   document.getElementById('modal-title').textContent = 'Изменить запись';
@@ -327,39 +362,37 @@ function editEntry(i){
   document.getElementById('modal').classList.add('open');
 }
 
-function saveEntry(){
+function saveEntry() {
   const date = document.getElementById('m-date').value || today();
   const weight = parseFloat(document.getElementById('m-weight').value);
   const reps = parseInt(document.getElementById('m-reps').value);
   const sets = parseInt(document.getElementById('m-sets').value) || 1;
-  if(!(weight > 0) || !(reps > 0)){ return; }
-  const entry = {date: date, weight: weight, reps: reps, sets: sets};
-  const ex = data.exercises[currentEx];
-  if(editIndex === null){ ex.entries.push(entry); }
-  else { ex.entries[editIndex] = entry; }
-  save(); closeModal(); renderExercise();
-}
-
-function deleteEntry(i){
-  if(confirm('Удалить эту запись?')){
-    data.exercises[currentEx].entries.splice(i,1);
-    save(); renderExercise();
-  }
-}
-
-function closeModal(){ document.getElementById('modal').classList.remove('open'); }
-
-function openExerciseMenu(i){
-  const ex = data.exercises[i];
-  const newName = prompt('Новое название упражнения:', ex.name);
-  if(newName === null) return;
-  if(newName.trim() === ''){
-    if(confirm('Удалить упражнение «' + ex.name + '» со всеми записями?')){
-      data.exercises.splice(i,1); save(); renderList(); return;
-    }
+  if (!(weight > 0) || !(reps > 0)) {
+    alert('Вес и повторы должны быть больше нуля');
     return;
   }
-  ex.name = newName.trim(); save(); renderList();
+  const entry = { date: date, weight: weight, reps: reps, sets: sets };
+  const ex = data.exercises[currentEx];
+  if (editIndex === null) {
+    ex.entries.push(entry);
+  } else {
+    ex.entries[editIndex] = entry;
+  }
+  save();
+  closeModal();
+  renderExercise();
+}
+
+function deleteEntry(i) {
+  if (confirm('Удалить эту запись?')) {
+    data.exercises[currentEx].entries.splice(i, 1);
+    save();
+    renderExercise();
+  }
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
 }
 
 // Инициализация
