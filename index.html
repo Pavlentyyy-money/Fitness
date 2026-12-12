@@ -126,16 +126,14 @@
 </div>
 
 <script>
-// Инициализация данных с защитой от битого JSON
+// Инициализация данных
 let data;
 try {
   const stored = localStorage.getItem('fitness_diary');
-  // Если данных нет или они битые — создаем пустой объект
   if (!stored) {
-    data = { exercises:  };
+    data = { exercises:  }; // Исправлено: пустой массив
   } else {
     const parsed = JSON.parse(stored);
-    // Проверяем, что структура верная
     if (Array.isArray(parsed.exercises)) {
       data = parsed;
     } else {
@@ -143,7 +141,7 @@ try {
     }
   }
 } catch (e) {
-  console.error('Ошибка чтения localStorage, сбрасываем данные', e);
+  console.error('Ошибка чтения localStorage, сброс данных', e);
   data = { exercises:  };
 }
 
@@ -193,7 +191,7 @@ function addExercise() {
   const name = inp.value.trim();
   if (!name) return;
 
-  data.exercises.push({ name: name, entries:  });
+  data.exercises.push({ name: name, entries:  }); // Исправлено: пустой массив
   save();
   inp.value = '';
   renderList();
